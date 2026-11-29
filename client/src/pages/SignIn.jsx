@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -12,6 +12,7 @@ import apiClient from "../services/apiClient.js";
 import Input from "../components/common/Input.jsx";
 import Button from "../components/common/Button.jsx";
 import Alert from "../components/common/Alert.jsx";
+import { getDashboardPath } from "../utils/roleRedirect.js";
 
 export default function SignIn() {
     const [formData, setFormData] = useState({
@@ -19,12 +20,18 @@ export default function SignIn() {
         password: "",
     });
     const dispatch = useDispatch();
-    const { error, loading } = useSelector((state) => state.user);
+    const { currentUser, error, loading } = useSelector((state) => state.user);
     const [successMessage, setSuccessMessage] = useState(null);
     const navigate = useNavigate();
     const location = useLocation();
 
-    const from = location.state?.from?.pathname || "/";
+    const fromPath = location.state?.from?.pathname;
+
+    useEffect(() => {
+        if (currentUser && !successMessage) {
+            navigate(getDashboardPath(currentUser.role), { replace: true });
+        }
+    }, [currentUser, navigate, successMessage]);
 
     const handleChange = (e) => {
         if (error) dispatch(clearUserError());
@@ -42,11 +49,16 @@ export default function SignIn() {
 
             const user = data.user || data;
             dispatch(signInSuccess(user));
-            setSuccessMessage("Signed in successfully!");
+            setSuccessMessage("Signed in successfully! Redirecting to your dashboard...");
+
+            const targetPath =
+                fromPath && !["/", "/signIn", "/signUp"].includes(fromPath)
+                    ? fromPath
+                    : getDashboardPath(user.role);
 
             setTimeout(() => {
-                navigate(from, { replace: true });
-            }, 800);
+                navigate(targetPath, { replace: true });
+            }, 600);
         } catch (err) {
             dispatch(signInFailure(err.message || "Failed to sign in."));
         }

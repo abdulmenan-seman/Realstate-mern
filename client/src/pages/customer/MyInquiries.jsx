@@ -54,7 +54,7 @@ export default function MyInquiries() {
                     <p className="text-slate-500 text-sm mb-6">
                         When you contact owners from property listings, your inquiry threads will appear here.
                     </p>
-                    <Link to="/properties">
+                    <Link to="/customer/properties">
                         <Button variant="primary">Explore Properties</Button>
                     </Link>
                 </div>

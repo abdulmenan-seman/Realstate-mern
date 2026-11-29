@@ -83,7 +83,7 @@ export default function MyAppointments() {
                     <p className="text-slate-500 text-sm mb-6">
                         Explore properties and request in-person viewing appointments directly from any listing.
                     </p>
-                    <Link to="/properties">
+                    <Link to="/customer/properties">
                         <Button variant="primary">Explore Properties</Button>
                     </Link>
                 </div>

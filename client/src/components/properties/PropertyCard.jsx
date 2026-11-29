@@ -1,14 +1,16 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { FaHeart, FaRegHeart } from "react-icons/fa";
 import apiClient from "../../services/apiClient";
+import { getLocalPropertyImage } from "../../utils/propertyImages";
 
 export default function PropertyCard({
     property,
     actions,
     isFavorited = false,
     onFavoriteToggle,
+    imageIndex,
 }) {
     const { currentUser } = useSelector((state) => state.user);
     const navigate = useNavigate();
@@ -19,10 +21,36 @@ export default function PropertyCard({
 
     if (!property) return null;
 
-    const coverImage =
+    const fallbackLocalImage = getLocalPropertyImage(property._id || imageIndex, imageIndex || 0);
+
+    // Ensure valid non-empty, non-example.com image string
+    const rawCover =
         property.images?.find((img) => img.isCover)?.secureUrl ||
-        property.images?.[0]?.secureUrl ||
-        "https://via.placeholder.com/600x400?text=No+Image+Available";
+        property.images?.[0]?.secureUrl;
+
+    const isInvalidOrExampleUrl =
+        !rawCover ||
+        typeof rawCover !== "string" ||
+        rawCover.trim() === "" ||
+        rawCover.includes("example.com");
+
+    const coverImage = !isInvalidOrExampleUrl
+        ? rawCover
+        : fallbackLocalImage;
+
+    const [imgSrc, setImgSrc] = useState(coverImage);
+
+    // Update if coverImage changes
+    useEffect(() => {
+        setImgSrc(coverImage);
+    }, [coverImage]);
+
+    // Compute details path according to user role to stay within dashboard when logged in
+    const detailsPath = currentUser
+        ? (currentUser.role === "customer"
+            ? `/customer/properties/${property._id}`
+            : `/owner/properties/${property._id}`)
+        : `/properties/${property._id}`;
 
     const handleHeartClick = async (e) => {
         e.preventDefault();
@@ -103,11 +131,16 @@ export default function PropertyCard({
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-md transition-shadow flex flex-col group">
             {/* Image & Status Badges */}
             <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
-                <Link to={`/properties/${property._id}`}>
+                <Link to={detailsPath}>
                     <img
-                        src={coverImage}
+                        src={imgSrc}
                         alt={property.title}
                         loading="lazy"
+                        onError={() => {
+                            if (imgSrc !== fallbackLocalImage) {
+                                setImgSrc(fallbackLocalImage);
+                            }
+                        }}
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                 </Link>
@@ -157,7 +190,7 @@ export default function PropertyCard({
                         </span>
                     </div>
 
-                    <Link to={`/properties/${property._id}`}>
+                    <Link to={detailsPath}>
                         <h3
                             className="font-semibold text-slate-800 text-base line-clamp-1 mb-1 hover:text-blue-600 transition-colors"
                             title={property.title}

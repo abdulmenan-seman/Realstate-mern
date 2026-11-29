@@ -69,7 +69,7 @@ export default function MyReports() {
                     <p className="text-slate-500 text-sm mb-6">
                         You have not reported any property listings.
                     </p>
-                    <Link to="/properties">
+                    <Link to="/customer/properties">
                         <Button variant="primary">Browse Marketplace</Button>
                     </Link>
                 </div>

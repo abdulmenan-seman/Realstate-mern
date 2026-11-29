@@ -66,7 +66,7 @@ export default function FavoritesPage() {
                     <p className="text-slate-500 text-sm mb-6">
                         Click the heart icon on any property listing to save it here for quick access later.
                     </p>
-                    <Link to="/properties">
+                    <Link to="/customer/properties">
                         <Button variant="primary">Browse Available Properties</Button>
                     </Link>
                 </div>

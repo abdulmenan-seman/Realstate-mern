@@ -68,7 +68,7 @@ export default function CustomerDashboard() {
                     </div>
                 </div>
                 <Link
-                    to="/properties"
+                    to="/customer/properties"
                     className="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2 rounded-lg text-sm transition shadow-sm self-start sm:self-auto"
                 >
                     🔍 Discover Listings

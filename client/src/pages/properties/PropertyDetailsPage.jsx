@@ -7,6 +7,8 @@ import Button from "../../components/common/Button";
 import Loader from "../../components/common/Loader";
 import Alert from "../../components/common/Alert";
 import PropertyCard from "../../components/properties/PropertyCard";
+import { getLocalPropertyImage } from "../../utils/propertyImages";
+import { getDemoPropertyById } from "../../utils/demoProperties";
 
 export default function PropertyDetailsPage() {
     const { id } = useParams();
@@ -41,11 +43,48 @@ export default function PropertyDetailsPage() {
     const [reportSubmitting, setReportSubmitting] = useState(false);
     const [reportError, setReportError] = useState(null);
 
+    // Active image source state (declared unconditionally at top level)
+    const [activeImgSrc, setActiveImgSrc] = useState("");
+
+    const fallbackImage = getLocalPropertyImage(property?._id || id, 0);
+
+    const rawImages = property?.images && property.images.length > 0
+        ? property.images
+              .filter(
+                  (img) =>
+                      img &&
+                      img.secureUrl &&
+                      img.secureUrl.trim() !== "" &&
+                      !img.secureUrl.includes("example.com")
+              )
+        : [];
+
+    const images = rawImages.length > 0
+        ? rawImages
+        : [{ secureUrl: fallbackImage }];
+
+    useEffect(() => {
+        if (property) {
+            const nextSrc = images[selectedImageIndex]?.secureUrl || images[0]?.secureUrl || fallbackImage;
+            setActiveImgSrc(nextSrc);
+        }
+    }, [property, selectedImageIndex, fallbackImage]);
+
     useEffect(() => {
         const fetchDetailsAndRelated = async () => {
             try {
                 setLoading(true);
                 setError(null);
+
+                // Handle demo property directly without hitting server endpoint
+                if (id && id.startsWith("demo-")) {
+                    const demo = getDemoPropertyById(id);
+                    if (demo) {
+                        setProperty(demo);
+                        setLoading(false);
+                        return;
+                    }
+                }
 
                 const res = await apiClient.get(`/properties/${id}`);
                 if (res.success && res.property) {
@@ -72,7 +111,13 @@ export default function PropertyDetailsPage() {
                     }
                 }
             } catch (err) {
-                setError(err.message || "Failed to load property details.");
+                // If fetching a demo or missing property, try fallback
+                const fallbackDemo = getDemoPropertyById(id);
+                if (fallbackDemo) {
+                    setProperty(fallbackDemo);
+                } else {
+                    setError(err.message || "Failed to load property details.");
+                }
             } finally {
                 setLoading(false);
             }
@@ -224,18 +269,12 @@ export default function PropertyDetailsPage() {
                 <p className="text-slate-500 mb-6">
                     {error || "This property listing could not be found or has not been approved for public viewing."}
                 </p>
-                <Link to="/properties">
+                <Link to={currentUser ? "/customer/properties" : "/properties"}>
                     <Button variant="primary">Browse Available Properties</Button>
                 </Link>
             </div>
         );
     }
-
-    const images = property.images && property.images.length > 0
-        ? property.images
-        : [{ secureUrl: "https://via.placeholder.com/800x600?text=No+Photo" }];
-
-    const activeImage = images[selectedImageIndex]?.secureUrl || images[0].secureUrl;
 
     // Minimum date-time for appointment picker (1 hour from now in local timezone)
     const minDateTime = new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16);
@@ -244,9 +283,13 @@ export default function PropertyDetailsPage() {
         <div className="max-w-6xl mx-auto px-4 py-8">
             {/* Breadcrumb Navigation */}
             <div className="flex items-center gap-2 text-xs text-slate-500 mb-4">
-                <Link to="/" className="hover:underline">Home</Link>
+                <Link to={currentUser ? "/dashboard" : "/"} className="hover:underline">
+                    {currentUser ? "Dashboard" : "Home"}
+                </Link>
                 <span>/</span>
-                <Link to="/properties" className="hover:underline">Properties</Link>
+                <Link to={currentUser ? "/customer/properties" : "/properties"} className="hover:underline">
+                    Properties
+                </Link>
                 <span>/</span>
                 <span className="text-slate-800 font-medium truncate max-w-xs">{property.title}</span>
             </div>
@@ -265,8 +308,13 @@ export default function PropertyDetailsPage() {
                     <div className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
                         <div className="relative h-72 sm:h-96 w-full bg-slate-900">
                             <img
-                                src={activeImage}
+                                src={activeImgSrc}
                                 alt={property.title}
+                                onError={() => {
+                                    if (activeImgSrc !== fallbackImage) {
+                                        setActiveImgSrc(fallbackImage);
+                                    }
+                                }}
                                 className="w-full h-full object-cover"
                             />
                             <div className="absolute top-3 left-3 flex gap-2">
@@ -293,7 +341,15 @@ export default function PropertyDetailsPage() {
                                                 : "border-slate-200 opacity-70 hover:opacity-100"
                                         }`}
                                     >
-                                        <img src={img.secureUrl} alt={`thumbnail-${idx}`} className="w-full h-full object-cover" />
+                                        <img
+                                            src={img.secureUrl}
+                                            alt={`thumbnail-${idx}`}
+                                            onError={(e) => {
+                                                e.target.onerror = null;
+                                                e.target.src = fallbackImage;
+                                            }}
+                                            className="w-full h-full object-cover"
+                                        />
                                     </button>
                                 ))}
                             </div>

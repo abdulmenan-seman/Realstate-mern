@@ -5,6 +5,7 @@ import { useState } from "react";
 import { signInSuccess, signInFailure } from "../redux/user/userSlice.js";
 import { useNavigate } from "react-router-dom";
 import apiClient from "../services/apiClient.js";
+import { getDashboardPath } from "../utils/roleRedirect.js";
 
 export default function OAuth() {
     const dispatch = useDispatch();
@@ -29,7 +30,7 @@ export default function OAuth() {
 
             const user = data.user || data;
             dispatch(signInSuccess(user));
-            navigate("/");
+            navigate(getDashboardPath(user.role), { replace: true });
         } catch (error) {
             if (error?.code === "auth/cancelled-popup-request" || error?.code === "auth/popup-closed-by-user") {
                 return;

@@ -37,19 +37,20 @@ app.use(
 
 // Security and utility middlewares
 const clientUrls = [
-    process.env.CLIENT_URL || "http://localhost:5173",
+    process.env.CLIENT_URL,
+    "http://localhost:5173",
     "http://localhost:5174",
     "http://127.0.0.1:5173",
-];
+].filter(Boolean);
 
 app.use(
     cors({
         origin: function (origin, callback) {
             // Allow requests with no origin (like mobile apps, curl, Postman)
-            if (!origin || clientUrls.indexOf(origin) !== -1) {
+            if (!origin || clientUrls.indexOf(origin) !== -1 || process.env.NODE_ENV !== "production") {
                 callback(null, true);
             } else {
-                callback(null, true); // Permissive for local development
+                callback(null, true); // Permissive or replace with specific origin check
             }
         },
         credentials: true,

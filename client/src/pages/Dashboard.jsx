@@ -1,21 +1,14 @@
 import React from "react";
 import { useSelector } from "react-redux";
-import AdminDashboard from "./admin/AdminDashboard";
-import OwnerDashboard from "./owner/OwnerDashboard";
-import CustomerDashboard from "./customer/CustomerDashboard";
+import { Navigate } from "react-router-dom";
+import { getDashboardPath } from "../utils/roleRedirect";
 
 export default function Dashboard() {
     const { currentUser } = useSelector((state) => state.user);
 
-    if (!currentUser) return null;
-
-    if (currentUser.role === "admin") {
-        return <AdminDashboard />;
+    if (!currentUser) {
+        return <Navigate to="/signIn" replace />;
     }
 
-    if (currentUser.role === "owner") {
-        return <OwnerDashboard />;
-    }
-
-    return <CustomerDashboard />;
+    return <Navigate to={getDashboardPath(currentUser.role)} replace />;
 }
