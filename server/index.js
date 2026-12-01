@@ -28,6 +28,9 @@ connectDB();
 
 const app = express();
 
+// Trust reverse proxy (Render, Railway, etc.) for accurate IP rate-limiting & secure cookies
+app.set("trust proxy", 1);
+
 // Security HTTP headers
 app.use(
     helmet({
@@ -77,6 +80,15 @@ const apiLimiter = rateLimit({
     },
 });
 app.use("/api", apiLimiter);
+
+// Root endpoint
+app.get("/", (req, res) => {
+    res.status(200).json({
+        success: true,
+        message: "RealEstateHub API is running.",
+        health: "/api/health",
+    });
+});
 
 // Base health check
 app.get("/api/health", (req, res) => {
