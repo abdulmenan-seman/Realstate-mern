@@ -7,6 +7,7 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import connectDB from "./config/db.js";
+import { ensureAdminUser } from "./utils/seedAdminHelper.js";
 import userRoute from "./routes/User.route.js";
 import authRoute from "./routes/auth.route.js";
 import propertyRoute from "./routes/property.route.js";
@@ -23,8 +24,24 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, ".env") });
 dotenv.config();
 
-// Connect to MongoDB
-connectDB();
+// Connect to MongoDB and optionally bootstrap initial admin account from env
+connectDB()
+    .then(async () => {
+        if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
+            const result = await ensureAdminUser({
+                email: process.env.ADMIN_EMAIL,
+                username: process.env.ADMIN_USERNAME,
+                password: process.env.ADMIN_PASSWORD,
+                forceUpdate: process.env.SEED_ADMIN_ON_STARTUP === "true",
+            });
+            if (!result.skipped) {
+                console.log(`Admin account ${result.action}: ${result.email}`);
+            }
+        }
+    })
+    .catch((err) => {
+        console.error("Database initialization failed:", err.message);
+    });
 
 const app = express();
 

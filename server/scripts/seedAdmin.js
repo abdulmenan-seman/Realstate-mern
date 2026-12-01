@@ -1,9 +1,9 @@
 import dotenv from "dotenv";
+import dns from "dns";
 import path from "path";
 import { fileURLToPath } from "url";
-import bcrypt from "bcryptjs";
 import connectDB from "../config/db.js";
-import User from "../models/User.model.js";
+import { ensureAdminUser } from "../utils/seedAdminHelper.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,64 +13,48 @@ dotenv.config();
 
 const seedAdmin = async () => {
     try {
-        await connectDB();
+        const remoteUri = process.env.MONGO || process.env.MONGODB_URI;
+        const isRemoteSrv = Boolean(remoteUri && remoteUri.startsWith("mongodb+srv://"));
+
+        try {
+            await connectDB({ allowLocalFallback: !isRemoteSrv });
+        } catch (err) {
+            if (isRemoteSrv && err.message?.includes("querySrv")) {
+                console.warn("DNS SRV lookup failed with local DNS; retrying using public DNS (8.8.8.8, 1.1.1.1)...");
+                dns.setServers(["8.8.8.8", "1.1.1.1"]);
+                await connectDB({ allowLocalFallback: false });
+            } else {
+                throw err;
+            }
+        }
 
         const adminEmail = process.env.ADMIN_EMAIL || "admin@realestatehub.com";
         const adminUsername = process.env.ADMIN_USERNAME || "superadmin";
         const adminPassword = process.env.ADMIN_PASSWORD || "Admin123456!";
-        const adminFullName = "System Administrator";
 
-        let admin = await User.findOne({ email: adminEmail.toLowerCase() });
+        const result = await ensureAdminUser({
+            email: adminEmail,
+            username: adminUsername,
+            password: adminPassword,
+            forceUpdate: true,
+        });
 
-        const hashedPassword = await bcrypt.hash(adminPassword, 10);
+        const banner =
+            result.action === "updated"
+                ? "       EXISTING ADMIN CREDENTIALS UPDATED         "
+                : result.action === "elevated"
+                ? "       EXISTING USER ELEVATED TO ADMIN            "
+                : "        NEW ADMIN ACCOUNT CREATED SUCCESSFULLY    ";
 
-        if (admin) {
-            admin.role = "admin";
-            admin.accountStatus = "active";
-            admin.password = hashedPassword;
-            admin.username = adminUsername;
-            admin.fullName = adminFullName;
-            await admin.save();
-            console.log("\n==================================================");
-            console.log("       EXISTING ADMIN CREDENTIALS UPDATED         ");
-            console.log("==================================================");
-        } else {
-            // Also check if username exists
-            const existingUsername = await User.findOne({ username: adminUsername });
-            if (existingUsername) {
-                existingUsername.role = "admin";
-                existingUsername.accountStatus = "active";
-                existingUsername.password = hashedPassword;
-                existingUsername.email = adminEmail.toLowerCase();
-                await existingUsername.save();
-                console.log("\n==================================================");
-                console.log("       EXISTING USER ELEVATED TO ADMIN            ");
-                console.log("==================================================");
-            } else {
-                admin = new User({
-                    username: adminUsername,
-                    fullName: adminFullName,
-                    email: adminEmail.toLowerCase(),
-                    password: hashedPassword,
-                    role: "admin",
-                    accountStatus: "active",
-                    phone: "+1234567890",
-                });
-                await admin.save();
-                console.log("\n==================================================");
-                console.log("        NEW ADMIN ACCOUNT CREATED SUCCESSFULLY     ");
-                console.log("==================================================");
-            }
-        }
-
-        console.log(`\nEmail:    ${adminEmail}`);
-        console.log(`Username: ${adminUsername}`);
+        console.log("\n==================================================");
+        console.log(banner);
+        console.log("==================================================");
+        console.log(`\nEmail:    ${result.email}`);
+        console.log(`Username: ${result.username}`);
         console.log(`Password: ${adminPassword}`);
         console.log(`Role:     admin`);
         console.log(`Status:   active`);
-        console.log("\n==================================================");
-        console.log("You can now sign in at http://localhost:5173/signIn");
-        console.log("==================================================\n");
+        console.log("\n==================================================\n");
 
         process.exit(0);
     } catch (err) {
